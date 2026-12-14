@@ -18,9 +18,11 @@ function fmtMoney(n) {
   return Math.round(Number(n)).toLocaleString('vi-VN') + 'đ';
 }
 
-function fmtNum(n, digits = 0) {
+function fmtNum(n, digits = 0, signed = false) {
   if (n == null || Number.isNaN(Number(n))) return '–';
-  return Number(n).toLocaleString('vi-VN', { maximumFractionDigits: digits });
+  const v = Number(n);
+  const prefix = signed && v > 0 ? '+' : '';
+  return prefix + v.toLocaleString('vi-VN', { maximumFractionDigits: digits });
 }
 
 function fmtPct(v, digits = 1, signed = false) {
