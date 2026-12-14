@@ -1,7 +1,9 @@
 require('dotenv').config();
 const cron = require('node-cron');
 const { syncDashboard } = require('./sync');
+const { loadDashboard } = require('./query');
 const { startTelegramBot, sendDailyReport } = require('./telegram');
+const { startLineServer, sendLineDailyPush } = require('./line');
 
 const intervalMinutes = Math.max(1, Number(process.env.SYNC_INTERVAL_MINUTES || 30));
 const reportCron = process.env.REPORT_CRON || '0 8 * * *';
@@ -23,6 +25,7 @@ async function runSyncSafe() {
 }
 
 const bot = startTelegramBot({ onSyncRequest: runSyncSafe });
+startLineServer({ onSyncRequest: runSyncSafe });
 
 // Đồng bộ dữ liệu nền định kỳ
 runSyncSafe();
@@ -34,9 +37,12 @@ cron.schedule(
   reportCron,
   async () => {
     console.log('[Scheduler] Đến giờ gửi báo cáo hằng ngày, đang đồng bộ số mới nhất...');
-    await runSyncSafe();
+    const payload = (await runSyncSafe()) || loadDashboard();
     if (bot) {
       await sendDailyReport(bot);
+    }
+    if (process.env.LINE_AUTO_PUSH === 'true') {
+      await sendLineDailyPush({ payload });
     }
   },
   { timezone: reportTimezone }

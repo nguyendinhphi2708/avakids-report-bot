@@ -27,11 +27,15 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install chromium --with-deps
 
-      - name: Sync Dashboard & Send Telegram Report
+      - name: Sync Dashboard & Send Telegram / LINE Report
         env:
           DASHBOARD_URL: ${{ secrets.DASHBOARD_URL }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          LINE_CHANNEL_ACCESS_TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}
+          LINE_CHANNEL_SECRET: ${{ secrets.LINE_CHANNEL_SECRET }}
+          LINE_GROUP_ID: ${{ secrets.LINE_GROUP_ID }}
+          IMGBB_API_KEY: ${{ secrets.IMGBB_API_KEY }}
           GOOGLE_STORAGE_STATE_B64: ${{ secrets.GOOGLE_STORAGE_STATE_B64 }}
           HEADLESS: 'true'
         run: npm run daily

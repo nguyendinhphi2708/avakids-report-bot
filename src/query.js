@@ -341,21 +341,27 @@ function formatLineAnalysis(payload) {
   const revDiffWord = revDiff >= 0 ? 'tăng' : 'giảm';
   const billDiff = (bill.tong || 0) - (bill.ck || 0);
   const khachDiff = (khach.vao || 0) - (khach.ck || 0);
-  const pmTxt = rev.pm ? ` (tháng trước: ${fmtShort(rev.pm)})` : '';
+  const pmTxt = rev.pm ? ` | tháng trước ${fmtShort(rev.pm)}` : '';
 
   const lines = [
     'Chào các bạn !',
     'Anh cập nhật doanh thu :',
-    `📅 Đến hết ${dateStr} • Còn ${remDays} ngày cuối tháng`,
+    `📅 Đến hết ngày ${String(day).padStart(2, '0')} tháng ${monthStr}, ${yearStr} • Còn ${remDays} ngày cuối tháng`,
     '',
+    '━━━━━━━━━━━━━━━━━━',
     '📊 1. TIÊU CHÍ THỰC HIỆN',
-    `DT lũy kế: ${fmtShort(rev.cur)} (${fmtPct(rev.ckPct, 1, true)} CK, ${revDiffWord} ${fmtShort(revDiff, true)} so với ${fmtShort(rev.ck)} CK) | TB ${fmtShort(rev.avgPerDay)}/ngày`,
-    `Dự kiến cuối tháng: ${fmtShort(rev.dk)} (${fmtPct(rev.htDk)} target ${fmtShort(rev.target)})${pmTxt}`,
-    `Nhịp ${remDays} ngày tới: cần chạy TB ~${fmtShort(rev.needPerDay)}/ngày`,
-    `Bill: ${fmtNum(bill.tong)} (${fmtNum(billDiff, 0, true)} bill, ${fmtPct(bill.ckPct, 1, true)} CK) — Off ${fmtNum(bill.off)} (${fmtPct(off.ckPct, 1, true)}) | Onl ${fmtNum(bill.onl)} (${fmtPct(onl.ckPct, 1, true)})`,
-    `Khách vào: ${fmtNum(khach.vao)} (${fmtNum(khachDiff, 0, true)} khách, ${fmtPct(khach.ckPct, 1, true)} CK) | Tỷ lệ mua: ${fmtPct(khach.tyLeMua)}`,
+    '━━━━━━━━━━━━━━━━━━',
+    `• DT lũy kế — ${fmtShort(rev.cur)} (${fmtPct(rev.ckPct, 1, true)} CK, ${revDiffWord} ${fmtShort(revDiff, true)} so với ${fmtShort(rev.ck)} CK)`,
+    `• Trung bình — ${fmtShort(rev.avgPerDay)}/ngày`,
+    `• Dự kiến tháng — ${fmtShort(rev.dk)} (đạt ${fmtPct(rev.htDk)} target ${fmtShort(rev.target)}${pmTxt})`,
+    `• Nhịp ${remDays} ngày tới — cần chạy TB ~${fmtShort(rev.needPerDay)}/ngày`,
+    `• Tổng Bill — ${fmtNum(bill.tong)} (${fmtNum(billDiff, 0, true)} bill, ${fmtPct(bill.ckPct, 1, true)} CK)`,
+    `   ↳ Offline ${fmtNum(bill.off)} (${fmtPct(off.ckPct, 1, true)}) | Online ${fmtNum(bill.onl)} (${fmtPct(onl.ckPct, 1, true)})`,
+    `• Khách vào — ${fmtNum(khach.vao)} (${fmtNum(khachDiff, 0, true)} khách, ${fmtPct(khach.ckPct, 1, true)} CK) | Tỷ lệ mua ${fmtPct(khach.tyLeMua)}`,
     '',
+    '━━━━━━━━━━━━━━━━━━',
     '💰 2. HIỆU SUẤT NHÂN SỰ & THU NHẬP',
+    '━━━━━━━━━━━━━━━━━━',
   ];
 
   // Nhân viên (bỏ Nguyễn Đình Phi), xếp theo Tổng thưởng dự kiến
@@ -376,7 +382,6 @@ function formatLineAnalysis(payload) {
     })
     .sort((a, b) => b.bt - a.bt);
 
-  const maxDt = Math.max(...staff.map((s) => s.dt || 0), 0);
   const max182 = Math.max(...staff.map((s) => s.dt182 || 0), 0);
   const min182 = Math.min(...staff.map((s) => s.dt182 || 0));
   const maxN1 = Math.max(...staff.map((s) => s.n1 || 0), 0);
@@ -388,8 +393,9 @@ function formatLineAnalysis(payload) {
 
   const medals = ['🥇', '🥈', '🥉'];
   staff.forEach((s, i) => {
+    if (i > 0) lines.push('');
     const m = medals[i] || `${i + 1}.`;
-    const sn = shortName(s.ten);
+    const sn = shortName(s.ten).toUpperCase();
     const note182 = s.dt182 === max182 && max182 > 0 ? ' (dẫn đầu sữa)' : s.dt182 === min182 && staff.length > 1 ? ' (cần đẩy thêm)' : '';
     const noteX1 = s.n1 === maxN1 && maxN1 > 0 ? ' (dẫn đầu, kéo DT rất mạnh)' : '';
     const noteX3 = s.n2 === maxN2 && maxN2 > 0 ? ' (dẫn đầu X3)' : s.n2 >= maxN2 * 0.85 ? ' (mức khá)' : '';
@@ -397,24 +403,34 @@ function formatLineAnalysis(payload) {
     const noteKm = s.kmSl === maxKm && maxKm > 0 ? 'tốt nhất, dẫn đầu toàn shop' : s.kmSl === minKm && staff.length > 1 ? 'chưa tốt, cần cải thiện gợi ý mua kèm' : 'khá tốt, bám sát top';
 
     lines.push(
-      `${m} ${sn} — Thu nhập/thưởng dự kiến: ${fmtShort(s.bt)} (Quỹ NV ${fmtShort(s.bq)} | Nóng 182: ${fmtShort(s.bn)} | Nóng HT: ${fmtShort(s.bh)})`,
-      `DT thực: ${fmtShort(s.dt)} (${fmtNum(s.gio, 1)}h) | 182 sữa: ${fmtShort(s.dt182)}${note182}`,
-      `X1: ${fmtShort(s.n1)}${noteX1}`,
-      `X3: ${fmtShort(s.n2)}${noteX3}`,
-      `X5: ${fmtShort(s.n3)}${noteX5}`,
-      `Bán kèm bill 199K: ${fmtNum(s.kmSl)} SP (${fmtShort(s.kmDtVal)}) — ${noteKm}`
+      `${m} ${sn}`,
+      `• Thưởng dự kiến — ${fmtShort(s.bt)}`,
+      `   ↳ Quỹ NV ${fmtShort(s.bq)} | Nóng 182 ${fmtShort(s.bn)} | Nóng HT ${fmtShort(s.bh)}`,
+      `• DT thực — ${fmtShort(s.dt)} (${fmtNum(s.gio, 1)}h) | 182 sữa ${fmtShort(s.dt182)}${note182}`,
+      `• Nhóm X1 — ${fmtShort(s.n1)}${noteX1}`,
+      `• Nhóm X3 — ${fmtShort(s.n2)}${noteX3}`,
+      `• Nhóm X5 — ${fmtShort(s.n3)}${noteX5}`,
+      `• Mua kèm 199K — ${fmtNum(s.kmSl)} SP (${fmtShort(s.kmDtVal)}) → ${noteKm}`
     );
   });
 
   // 3. Thi đua cần bám
-  lines.push('', '🔥 3. THI ĐUA CẦN BÁM');
+  lines.push(
+    '',
+    '━━━━━━━━━━━━━━━━━━',
+    '🔥 3. THI ĐUA CẦN BÁM',
+    '━━━━━━━━━━━━━━━━━━'
+  );
   const progs = d.td?.progs || [];
   const nan = progs.find((x) => x.k === 'NAN');
   const nutren = progs.find((x) => x.k === 'NUTREN');
   [nan, nutren].filter(Boolean).forEach((pr) => {
     const ht = pr.tg ? pr.dk / pr.tg : 0;
     const need = pr.tg && pr.tg > pr.dt ? (pr.tg - pr.dt) / remDays : 0;
-    lines.push(`${pr.ten}: ${fmtShort(pr.dt)} / ${fmtShort(pr.tg)} (dự kiến ${fmtShort(pr.dk)} – HT ${fmtPct(ht)}) → cần ~${fmtShort(need)}/ngày`);
+    lines.push(
+      `• ${pr.ten} — ${fmtShort(pr.dt)} / ${fmtShort(pr.tg)} (DK ${fmtShort(pr.dk)} • HT ${fmtPct(ht)})`,
+      `   ↳ Cần ~${fmtShort(need)}/ngày`
+    );
   });
 
   const kmSorted = staff.slice().sort((a, b) => b.kmSl - a.kmSl);
@@ -424,11 +440,14 @@ function formatLineAnalysis(payload) {
     if (idx === kmSorted.length - 1 && kmSorted.length > 1) return `${sn} (${s.kmSl} SP) tăng tốc thêm`;
     return `${sn} (${s.kmSl} SP) giữ nhịp`;
   }).join(', ');
-  lines.push(`Mua kèm bill 199K: Toàn shop mới ${fmtNum(km.sl)} SP (${fmtShort(km.dt)}) — ${kmSummary}`);
+  lines.push(
+    `• Mua kèm 199K — Toàn shop ${fmtNum(km.sl)} SP (${fmtShort(km.dt)})`,
+    `   ↳ ${kmSummary}`
+  );
 
   lines.push(
     '',
-    `💪 Cả nhà mình cùng nỗ lực trong ${remDays} ngày còn lại: phục vụ khách chu đáo – chủ động tư vấn & bán kèm ở mọi bill – đẩy mạnh doanh thu & thi đua để tăng thu nhập và cán đích thật đẹp nhé! 🎉`
+    `💪 Cả nhà mình cùng nỗ lực trong ${remDays} ngày còn lại — phục vụ khách chu đáo, chủ động tư vấn & bán kèm ở mọi bill, đẩy mạnh doanh thu & thi đua để tăng thu nhập và cán đích thật đẹp nhé! 🎉`
   );
 
   return lines.join('\n');
@@ -495,4 +514,4 @@ function answerQuery(rawText) {
   return `Mình chưa rõ câu hỏi "${rawText}".\n\n${getHelpText()}`;
 }
 
-module.exports = { answerQuery, loadDashboard, formatDailyReport, formatLineAnalysis };
+module.exports = { answerQuery, loadDashboard, formatDailyReport, formatLineAnalysis, noAccent };

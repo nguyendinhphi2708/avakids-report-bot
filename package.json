@@ -8,11 +8,14 @@
     "sync": "node src/sync.js",
     "export-auth": "node src/sync.js --export-auth",
     "daily": "node src/run-once.js",
+    "line-push": "node src/line-push.js",
     "bot": "node src/telegram.js",
     "start": "node src/index.js"
   },
   "dependencies": {
+    "@line/bot-sdk": "^9.4.0",
     "dotenv": "^16.4.5",
+    "express": "^4.21.1",
     "node-cron": "^3.0.3",
     "node-telegram-bot-api": "^0.66.0",
     "playwright": "^1.49.0"
