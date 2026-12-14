@@ -120,6 +120,10 @@ function startLineServer({ onSyncRequest } = {}) {
   const app = express();
   const port = Number(process.env.PORT || 3000);
 
+  app.get('/', (_req, res) => {
+    res.status(200).send('AVAKids LINE Bot Webhook is running');
+  });
+
   app.get('/health', (_req, res) => {
     const data = loadDashboard();
     const state = loadLineState();
@@ -139,13 +143,13 @@ function startLineServer({ onSyncRequest } = {}) {
   const cfg = getLineConfig();
   if (!hasLineCredentials(cfg)) {
     console.log('[LINE] Chưa điền LINE_CHANNEL_ACCESS_TOKEN / LINE_CHANNEL_SECRET trong .env — tạm chạy server /health & /images.');
-    app.post('/webhook', (_req, res) => res.status(503).send('LINE credentials not configured'));
+    app.post(['/webhook', '/webhooks', '/'], (_req, res) => res.status(503).send('LINE credentials not configured'));
   } else {
     const client = new line.messagingApi.MessagingApiClient({
       channelAccessToken: cfg.channelAccessToken,
     });
 
-    app.post('/webhook', line.middleware(cfg), async (req, res) => {
+    app.post(['/webhook', '/webhooks', '/'], line.middleware(cfg), async (req, res) => {
       const proto = req.headers['x-forwarded-proto'] || req.protocol;
       const host = req.headers['x-forwarded-host'] || req.headers.host;
       let detectedBaseUrl = '';

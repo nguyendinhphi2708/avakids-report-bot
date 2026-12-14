@@ -8,9 +8,9 @@
     "sync": "node src/sync.js",
     "export-auth": "node src/sync.js --export-auth",
     "daily": "node src/run-once.js",
-    "line-push": "node src/line-push.js",
-    "bot": "node src/telegram.js",
-    "start": "node src/index.js"
+    "line-push": "node --use-system-ca src/line-push.js",
+    "bot": "node --use-system-ca src/telegram.js",
+    "start": "node --use-system-ca src/index.js"
   },
   "dependencies": {
     "@line/bot-sdk": "^9.4.0",
