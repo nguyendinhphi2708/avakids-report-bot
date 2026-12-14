@@ -292,6 +292,146 @@ function formatDailyReport(payload) {
   return `📋 BÁO CÁO NGÀY\n${sec1}\n${sec2Lines.join('\n')}\n${sec3Lines.join('\n')}\n${sec4}`;
 }
 
+const EXCLUDED_STAFF = new Set(['nguyễn đình phi', 'nguyen dinh phi']);
+
+function isExcludedStaff(name = '') {
+  return EXCLUDED_STAFF.has(String(name).trim().toLowerCase());
+}
+
+function fmtShort(n, signed = false) {
+  if (n == null || Number.isNaN(Number(n))) return '–';
+  const v = Number(n);
+  const abs = Math.abs(v);
+  const prefix = signed && v > 0 ? '+' : '';
+  if (abs >= 1e9) return prefix + (v / 1e9).toFixed(2).replace('.', ',') + ' tỷ';
+  if (abs >= 1e6) return prefix + (v / 1e6).toFixed(1).replace('.', ',') + ' tr';
+  if (abs >= 1e3) return prefix + Math.round(v / 1e3).toLocaleString('vi-VN') + 'k';
+  return prefix + Math.round(v).toLocaleString('vi-VN') + 'đ';
+}
+
+function shortName(fullName = '') {
+  const parts = String(fullName).trim().split(/\s+/);
+  return parts.length >= 2 ? parts.slice(-2).join(' ') : fullName;
+}
+
+function formatLineAnalysis(payload) {
+  if (!payload || !payload.data) {
+    return '⚠️ Hệ thống chưa có dữ liệu. Vui lòng chạy đồng bộ Dashboard trước.';
+  }
+
+  const d = payload.data;
+  const p = d.period || {};
+  const rev = d.revenue || {};
+  const off = (rev.channels || []).find((c) => c.key === 'O') || {};
+  const onl = (rev.channels || []).find((c) => c.key === 'N') || {};
+  const bill = d.traffic?.bill || {};
+  const khach = d.traffic?.khach || {};
+
+  const dim = p.dim || 31;
+  const day = p.day || 1;
+  const remDays = Math.max(1, dim - day);
+  const ym = p.ym || 202612;
+  const monthStr = String(ym % 100).padStart(2, '0');
+  const yearStr = String(Math.floor(ym / 100));
+  const dateStr = `${String(day).padStart(2, '0')}/${monthStr}/${yearStr}`;
+
+  const revDiff = (rev.cur || 0) - (rev.ck || 0);
+  const revDiffWord = revDiff >= 0 ? 'tăng' : 'giảm';
+  const billDiff = (bill.tong || 0) - (bill.ck || 0);
+  const khachDiff = (khach.vao || 0) - (khach.ck || 0);
+  const pmTxt = rev.pm ? ` (tháng trước: ${fmtShort(rev.pm)})` : '';
+
+  const lines = [
+    'Chào các bạn !',
+    'Anh cập nhật doanh thu :',
+    `📅 Đến hết ${dateStr} • Còn ${remDays} ngày cuối tháng`,
+    '',
+    '📊 1. TIÊU CHÍ THỰC HIỆN',
+    `DT lũy kế: ${fmtShort(rev.cur)} (${fmtPct(rev.ckPct, 1, true)} CK, ${revDiffWord} ${fmtShort(revDiff, true)} so với ${fmtShort(rev.ck)} CK) | TB ${fmtShort(rev.avgPerDay)}/ngày`,
+    `Dự kiến cuối tháng: ${fmtShort(rev.dk)} (${fmtPct(rev.htDk)} target ${fmtShort(rev.target)})${pmTxt}`,
+    `Nhịp ${remDays} ngày tới: cần chạy TB ~${fmtShort(rev.needPerDay)}/ngày`,
+    `Bill: ${fmtNum(bill.tong)} (${fmtNum(billDiff, 0, true)} bill, ${fmtPct(bill.ckPct, 1, true)} CK) — Off ${fmtNum(bill.off)} (${fmtPct(off.ckPct, 1, true)}) | Onl ${fmtNum(bill.onl)} (${fmtPct(onl.ckPct, 1, true)})`,
+    `Khách vào: ${fmtNum(khach.vao)} (${fmtNum(khachDiff, 0, true)} khách, ${fmtPct(khach.ckPct, 1, true)} CK) | Tỷ lệ mua: ${fmtPct(khach.tyLeMua)}`,
+    '',
+    '💰 2. HIỆU SUẤT NHÂN SỰ & THU NHẬP',
+  ];
+
+  // Nhân viên (bỏ Nguyễn Đình Phi), xếp theo Tổng thưởng dự kiến
+  const km = d.km || {};
+  const kmMap = new Map();
+  if (Array.isArray(km.nv)) {
+    km.nv.forEach((x) => {
+      if (!isExcludedStaff(x[1])) kmMap.set(x[1], { sl: x[2] || 0, dt: x[3] || 0 });
+    });
+  }
+
+  const staff = (d.staffSales?.rows || [])
+    .filter((r) => !isExcludedStaff(r.ten))
+    .map((r) => {
+      const k = kmMap.get(r.ten) || { sl: r.km || 0, dt: r.kmDt || 0 };
+      const bt = r.bt != null ? r.bt : (r.bq || 0) + (r.bn || 0) + (r.bh || 0);
+      return { ...r, bt, kmSl: k.sl, kmDtVal: k.dt };
+    })
+    .sort((a, b) => b.bt - a.bt);
+
+  const maxDt = Math.max(...staff.map((s) => s.dt || 0), 0);
+  const max182 = Math.max(...staff.map((s) => s.dt182 || 0), 0);
+  const min182 = Math.min(...staff.map((s) => s.dt182 || 0));
+  const maxN1 = Math.max(...staff.map((s) => s.n1 || 0), 0);
+  const maxN2 = Math.max(...staff.map((s) => s.n2 || 0), 0);
+  const maxN3 = Math.max(...staff.map((s) => s.n3 || 0), 0);
+  const minN3 = Math.min(...staff.map((s) => s.n3 || 0));
+  const maxKm = Math.max(...staff.map((s) => s.kmSl || 0), 0);
+  const minKm = Math.min(...staff.map((s) => s.kmSl || 0));
+
+  const medals = ['🥇', '🥈', '🥉'];
+  staff.forEach((s, i) => {
+    const m = medals[i] || `${i + 1}.`;
+    const sn = shortName(s.ten);
+    const note182 = s.dt182 === max182 && max182 > 0 ? ' (dẫn đầu sữa)' : s.dt182 === min182 && staff.length > 1 ? ' (cần đẩy thêm)' : '';
+    const noteX1 = s.n1 === maxN1 && maxN1 > 0 ? ' (dẫn đầu, kéo DT rất mạnh)' : '';
+    const noteX3 = s.n2 === maxN2 && maxN2 > 0 ? ' (dẫn đầu X3)' : s.n2 >= maxN2 * 0.85 ? ' (mức khá)' : '';
+    const noteX5 = s.n3 === maxN3 && maxN3 > 0 ? ' (tốt nhất nhóm)' : s.n3 === minN3 && staff.length > 1 ? ' (thấp nhất nhóm, cần đẩy thêm)' : '';
+    const noteKm = s.kmSl === maxKm && maxKm > 0 ? 'tốt nhất, dẫn đầu toàn shop' : s.kmSl === minKm && staff.length > 1 ? 'chưa tốt, cần cải thiện gợi ý mua kèm' : 'khá tốt, bám sát top';
+
+    lines.push(
+      `${m} ${sn} — Thu nhập/thưởng dự kiến: ${fmtShort(s.bt)} (Quỹ NV ${fmtShort(s.bq)} | Nóng 182: ${fmtShort(s.bn)} | Nóng HT: ${fmtShort(s.bh)})`,
+      `DT thực: ${fmtShort(s.dt)} (${fmtNum(s.gio, 1)}h) | 182 sữa: ${fmtShort(s.dt182)}${note182}`,
+      `X1: ${fmtShort(s.n1)}${noteX1}`,
+      `X3: ${fmtShort(s.n2)}${noteX3}`,
+      `X5: ${fmtShort(s.n3)}${noteX5}`,
+      `Bán kèm bill 199K: ${fmtNum(s.kmSl)} SP (${fmtShort(s.kmDtVal)}) — ${noteKm}`
+    );
+  });
+
+  // 3. Thi đua cần bám
+  lines.push('', '🔥 3. THI ĐUA CẦN BÁM');
+  const progs = d.td?.progs || [];
+  const nan = progs.find((x) => x.k === 'NAN');
+  const nutren = progs.find((x) => x.k === 'NUTREN');
+  [nan, nutren].filter(Boolean).forEach((pr) => {
+    const ht = pr.tg ? pr.dk / pr.tg : 0;
+    const need = pr.tg && pr.tg > pr.dt ? (pr.tg - pr.dt) / remDays : 0;
+    lines.push(`${pr.ten}: ${fmtShort(pr.dt)} / ${fmtShort(pr.tg)} (dự kiến ${fmtShort(pr.dk)} – HT ${fmtPct(ht)}) → cần ~${fmtShort(need)}/ngày`);
+  });
+
+  const kmSorted = staff.slice().sort((a, b) => b.kmSl - a.kmSl);
+  const kmSummary = kmSorted.map((s, idx) => {
+    const sn = shortName(s.ten);
+    if (idx === 0) return `${sn} làm tốt nhất (${s.kmSl} SP)`;
+    if (idx === kmSorted.length - 1 && kmSorted.length > 1) return `${sn} (${s.kmSl} SP) tăng tốc thêm`;
+    return `${sn} (${s.kmSl} SP) giữ nhịp`;
+  }).join(', ');
+  lines.push(`Mua kèm bill 199K: Toàn shop mới ${fmtNum(km.sl)} SP (${fmtShort(km.dt)}) — ${kmSummary}`);
+
+  lines.push(
+    '',
+    `💪 Cả nhà mình cùng nỗ lực trong ${remDays} ngày còn lại: phục vụ khách chu đáo – chủ động tư vấn & bán kèm ở mọi bill – đẩy mạnh doanh thu & thi đua để tăng thu nhập và cán đích thật đẹp nhé! 🎉`
+  );
+
+  return lines.join('\n');
+}
+
 function getHelpText() {
   return [
     '🤖 BOT TRA CỨU AVAKids',
@@ -353,4 +493,4 @@ function answerQuery(rawText) {
   return `Mình chưa rõ câu hỏi "${rawText}".\n\n${getHelpText()}`;
 }
 
-module.exports = { answerQuery, loadDashboard, formatDailyReport };
+module.exports = { answerQuery, loadDashboard, formatDailyReport, formatLineAnalysis };

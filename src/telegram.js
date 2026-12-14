@@ -1,6 +1,6 @@
 require('dotenv').config();
 const TelegramBot = require('node-telegram-bot-api');
-const { answerQuery, loadDashboard, formatDailyReport } = require('./query');
+const { answerQuery, loadDashboard, formatDailyReport, formatLineAnalysis } = require('./query');
 const { syncDashboard } = require('./sync');
 const { renderAllReportImages } = require('./renderImage');
 
@@ -31,24 +31,17 @@ async function sendReportPhotoOrText(bot, chatId, payload) {
   }
   try {
     const files = await renderAllReportImages(payload);
-    const shop = payload.data.shop ? `${payload.data.shop.ma} - ${payload.data.shop.ten}` : 'Shop';
-    const captions = [
-      `📊 [1/4] DOANH THU THEO NHÂN VIÊN · ${shop}`,
-      `📈 [2/4] CHI TIẾT DOANH THU · ${shop}`,
-      `🏷️ [3/4] NGÀNH HÀNG & HÃNG 182 · ${shop}`,
-      `📦 [4/4] TỒN KHO & CẬN DATE ≤ 30 NGÀY · ${shop}`,
-    ];
     for (let i = 0; i < files.length; i++) {
       try {
-        await bot.sendPhoto(chatId, files[i], { caption: captions[i] });
+        await bot.sendPhoto(chatId, files[i]);
       } catch (photoErr) {
-        // Nếu ảnh 3 quá dài vượt giới hạn nén ảnh của Telegram, gửi dạng file ảnh gốc (vẫn xem trực tiếp trên điện thoại)
-        await bot.sendDocument(chatId, files[i], { caption: captions[i] });
+        await bot.sendDocument(chatId, files[i]);
       }
     }
+    await sendLongMessage(bot, chatId, formatLineAnalysis(payload));
   } catch (err) {
     console.error('[Report] Lỗi tạo ảnh, chuyển sang gửi chữ:', err.message);
-    await sendLongMessage(bot, chatId, formatDailyReport(payload));
+    await sendLongMessage(bot, chatId, formatLineAnalysis(payload));
   }
 }
 
