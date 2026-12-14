@@ -10,6 +10,13 @@ const DATA_DIR = path.resolve(__dirname, '..', 'data');
 const STATE_FILE = path.join(DATA_DIR, 'line-state.json');
 const ENV_FILE = path.resolve(__dirname, '..', '.env');
 
+function isPayloadFresh(payload) {
+  if (!payload || !payload.data || !payload.syncedAt) return false;
+  const maxAgeHours = Math.max(1, Number(process.env.MAX_DATA_AGE_HOURS || 4));
+  const ageMs = Date.now() - new Date(payload.syncedAt).getTime();
+  return Number.isFinite(ageMs) && ageMs <= maxAgeHours * 3600 * 1000;
+}
+
 function getTodayVN() {
   return new Date().toLocaleDateString('en-CA', { timeZone: process.env.REPORT_TIMEZONE || 'Asia/Ho_Chi_Minh' });
 }
@@ -120,7 +127,7 @@ function getHelpTextLine() {
   ].join('\n');
 }
 
-function startLineServer({ onSyncRequest } = {}) {
+function startLineServer({ onSyncRequest, onSyncAlert } = {}) {
   const app = express();
   const port = Number(process.env.PORT || 3000);
 
@@ -218,15 +225,25 @@ function startLineServer({ onSyncRequest } = {}) {
               return;
             }
 
-            if (isReportCmd) {
-              const messages = await buildLineReportMessages(loadDashboard(), detectedBaseUrl);
-              await client.replyMessage({ replyToken: event.replyToken, messages });
-              if (isGroup) saveLineState({ lastReportDate: getTodayVN() });
-              return;
-            }
-
-            if (isSyncCmd) {
-              const payload = onSyncRequest ? await onSyncRequest() : loadDashboard();
+            if (isReportCmd || isSyncCmd) {
+              let payload = isSyncCmd ? null : loadDashboard();
+              const state = loadLineState();
+              if (isSyncCmd || state.lastSyncOk === false || !isPayloadFresh(payload)) {
+                payload = onSyncRequest ? await onSyncRequest() : null;
+              }
+              if (!payload || !payload.data || !isPayloadFresh(payload)) {
+                if (onSyncAlert) {
+                  await onSyncAlert('Có người gọi báo cáo trên LINE nhưng dữ liệu đã cũ hoặc phiên Google bị đăng xuất. Đã chặn gửi để tránh sai số.');
+                }
+                await client.replyMessage({
+                  replyToken: event.replyToken,
+                  messages: [{
+                    type: 'text',
+                    text: '⚠️ Số liệu hiện chưa cập nhật mới nhất (hệ thống đang chờ làm mới phiên đăng nhập). Đã tạm dừng gửi báo cáo để đảm bảo chính xác.',
+                  }],
+                });
+                return;
+              }
               const messages = await buildLineReportMessages(payload, detectedBaseUrl);
               await client.replyMessage({ replyToken: event.replyToken, messages });
               if (isGroup) saveLineState({ lastReportDate: getTodayVN() });
@@ -283,4 +300,4 @@ if (require.main === module) {
   startLineServer();
 }
 
-module.exports = { startLineServer, sendLineDailyPush, buildLineReportMessages, loadLineState, getTodayVN };
+module.exports = { startLineServer, sendLineDailyPush, buildLineReportMessages, loadLineState, saveLineState, getTodayVN, isPayloadFresh };
