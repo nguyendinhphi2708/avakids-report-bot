@@ -10,6 +10,10 @@ const DATA_DIR = path.resolve(__dirname, '..', 'data');
 const STATE_FILE = path.join(DATA_DIR, 'line-state.json');
 const ENV_FILE = path.resolve(__dirname, '..', '.env');
 
+function getTodayVN() {
+  return new Date().toLocaleDateString('en-CA', { timeZone: process.env.REPORT_TIMEZONE || 'Asia/Ho_Chi_Minh' });
+}
+
 function loadLineState() {
   if (!fs.existsSync(STATE_FILE)) return {};
   try {
@@ -217,6 +221,7 @@ function startLineServer({ onSyncRequest } = {}) {
             if (isReportCmd) {
               const messages = await buildLineReportMessages(loadDashboard(), detectedBaseUrl);
               await client.replyMessage({ replyToken: event.replyToken, messages });
+              if (isGroup) saveLineState({ lastReportDate: getTodayVN() });
               return;
             }
 
@@ -224,6 +229,7 @@ function startLineServer({ onSyncRequest } = {}) {
               const payload = onSyncRequest ? await onSyncRequest() : loadDashboard();
               const messages = await buildLineReportMessages(payload, detectedBaseUrl);
               await client.replyMessage({ replyToken: event.replyToken, messages });
+              if (isGroup) saveLineState({ lastReportDate: getTodayVN() });
               return;
             }
 
@@ -268,6 +274,7 @@ async function sendLineDailyPush({ payload } = {}) {
   });
 
   await client.pushMessage({ to: targetId, messages });
+  saveLineState({ lastReportDate: getTodayVN() });
   console.log(`[LINE] Đã push ${messages.length} nội dung (1 lượt request) tới ${targetId}`);
   return true;
 }
@@ -276,4 +283,4 @@ if (require.main === module) {
   startLineServer();
 }
 
-module.exports = { startLineServer, sendLineDailyPush, buildLineReportMessages };
+module.exports = { startLineServer, sendLineDailyPush, buildLineReportMessages, loadLineState, getTodayVN };
