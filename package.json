@@ -1,0 +1,20 @@
+{
+  "name": "avakids-telegram-bot",
+  "version": "1.1.0",
+  "description": "Telegram Bot tự động đồng bộ Google Apps Script Dashboard, gửi báo cáo hằng ngày 08:00 để copy paste vào LINE và tra cứu theo yêu cầu",
+  "main": "src/index.js",
+  "scripts": {
+    "login": "node src/sync.js --login",
+    "sync": "node src/sync.js",
+    "export-auth": "node src/sync.js --export-auth",
+    "daily": "node src/run-once.js",
+    "bot": "node src/telegram.js",
+    "start": "node src/index.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "node-cron": "^3.0.3",
+    "node-telegram-bot-api": "^0.66.0",
+    "playwright": "^1.49.0"
+  }
+}
