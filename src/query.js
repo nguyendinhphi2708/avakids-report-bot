@@ -345,8 +345,7 @@ function formatLineAnalysis(payload) {
 
   const lines = [
     'Chào các bạn !',
-    'Anh cập nhật doanh thu :',
-    `📅 Đến hết ngày ${String(day).padStart(2, '0')} tháng ${monthStr}, ${yearStr} • Còn ${remDays} ngày cuối tháng`,
+    `Anh cập nhật doanh thu đến ngày ${String(day).padStart(2, '0')} tháng ${monthStr} :`,
     '',
     '━━━━━━━━━━━━━━━━━━',
     '📊 1. TIÊU CHÍ THỰC HIỆN',
@@ -360,7 +359,7 @@ function formatLineAnalysis(payload) {
     `• Khách vào — ${fmtNum(khach.vao)} (${fmtNum(khachDiff, 0, true)} khách, ${fmtPct(khach.ckPct, 1, true)} CK) | Tỷ lệ mua ${fmtPct(khach.tyLeMua)}`,
     '',
     '━━━━━━━━━━━━━━━━━━',
-    '💰 2. HIỆU SUẤT NHÂN SỰ & THU NHẬP',
+    '💰 2. THU NHẬP - THI ĐUA',
     '━━━━━━━━━━━━━━━━━━',
   ];
 
@@ -382,9 +381,11 @@ function formatLineAnalysis(payload) {
     })
     .sort((a, b) => b.bt - a.bt);
 
+  const maxDt = Math.max(...staff.map((s) => s.dt || 0), 0);
   const max182 = Math.max(...staff.map((s) => s.dt182 || 0), 0);
   const min182 = Math.min(...staff.map((s) => s.dt182 || 0));
   const maxN1 = Math.max(...staff.map((s) => s.n1 || 0), 0);
+  const minN1 = Math.min(...staff.map((s) => s.n1 || 0));
   const maxN2 = Math.max(...staff.map((s) => s.n2 || 0), 0);
   const maxN3 = Math.max(...staff.map((s) => s.n3 || 0), 0);
   const minN3 = Math.min(...staff.map((s) => s.n3 || 0));
@@ -396,7 +397,6 @@ function formatLineAnalysis(payload) {
     if (i > 0) lines.push('');
     const m = medals[i] || `${i + 1}.`;
     const sn = shortName(s.ten).toUpperCase();
-    const note182 = s.dt182 === max182 && max182 > 0 ? ' (dẫn đầu sữa)' : s.dt182 === min182 && staff.length > 1 ? ' (cần đẩy thêm)' : '';
     const noteX1 = s.n1 === maxN1 && maxN1 > 0 ? ' (dẫn đầu, kéo DT rất mạnh)' : '';
     const noteX3 = s.n2 === maxN2 && maxN2 > 0 ? ' (dẫn đầu X3)' : s.n2 >= maxN2 * 0.85 ? ' (mức khá)' : '';
     const noteX5 = s.n3 === maxN3 && maxN3 > 0 ? ' (tốt nhất nhóm)' : s.n3 === minN3 && staff.length > 1 ? ' (thấp nhất nhóm, cần đẩy thêm)' : '';
@@ -405,8 +405,6 @@ function formatLineAnalysis(payload) {
     lines.push(
       `${m} ${sn}`,
       `• Thưởng dự kiến — ${fmtShort(s.bt)}`,
-      `   ↳ Quỹ NV ${fmtShort(s.bq)} | Nóng 182 ${fmtShort(s.bn)} | Nóng HT ${fmtShort(s.bh)}`,
-      `• DT thực — ${fmtShort(s.dt)} (${fmtNum(s.gio, 1)}h) | 182 sữa ${fmtShort(s.dt182)}${note182}`,
       `• Nhóm X1 — ${fmtShort(s.n1)}${noteX1}`,
       `• Nhóm X3 — ${fmtShort(s.n2)}${noteX3}`,
       `• Nhóm X5 — ${fmtShort(s.n3)}${noteX5}`,
@@ -432,22 +430,46 @@ function formatLineAnalysis(payload) {
       `   ↳ Cần ~${fmtShort(need)}/ngày`
     );
   });
+  lines.push(`• Mua kèm 199K — Toàn shop ${fmtNum(km.sl)} SP (${fmtShort(km.dt)})`);
 
-  const kmSorted = staff.slice().sort((a, b) => b.kmSl - a.kmSl);
-  const kmSummary = kmSorted.map((s, idx) => {
-    const sn = shortName(s.ten);
-    if (idx === 0) return `${sn} làm tốt nhất (${s.kmSl} SP)`;
-    if (idx === kmSorted.length - 1 && kmSorted.length > 1) return `${sn} (${s.kmSl} SP) tăng tốc thêm`;
-    return `${sn} (${s.kmSl} SP) giữ nhịp`;
-  }).join(', ');
+  // Đánh giá tổng quát theo từng nhân viên (khen / cần cố gắng)
   lines.push(
-    `• Mua kèm 199K — Toàn shop ${fmtNum(km.sl)} SP (${fmtShort(km.dt)})`,
-    `   ↳ ${kmSummary}`
+    '',
+    '━━━━━━━━━━━━━━━━━━',
+    '📋 ĐÁNH GIÁ TỔNG QUÁT',
+    '━━━━━━━━━━━━━━━━━━'
   );
+
+  staff.forEach((s) => {
+    const sn = shortName(s.ten);
+    const pros = [];
+    const cons = [];
+
+    if (s.dt === maxDt && maxDt > 0) pros.push(`dẫn đầu tổng DT (${fmtShort(s.dt)})`);
+    if (s.n1 === maxN1 && maxN1 > 0) pros.push(`kéo mạnh Nhóm X1 (${fmtShort(s.n1)})`);
+    if (s.dt182 === max182 && max182 > 0) pros.push(`bán sữa 182 tốt nhất (${fmtShort(s.dt182)})`);
+    if (s.n2 === maxN2 && maxN2 > 0) pros.push(`dẫn đầu Nhóm X3 (${fmtShort(s.n2)})`);
+    if (s.n3 === maxN3 && maxN3 > 0) pros.push(`giữ tốt Nhóm X5 (${fmtShort(s.n3)})`);
+    if (s.kmSl === maxKm && maxKm > 0) pros.push(`mua kèm 199K xuất sắc nhất shop (${s.kmSl} SP)`);
+    else if (s.kmSl > minKm) pros.push(`giữ nhịp mua kèm khá tốt (${s.kmSl} SP)`);
+
+    if (staff.length > 1) {
+      if (s.kmSl === minKm) cons.push(`tăng tốc gợi ý mua kèm 199K (mới ${s.kmSl} SP, thấp nhất nhóm)`);
+      if (s.n3 === minN3) cons.push(`đẩy thêm Nhóm X5 (${fmtShort(s.n3)}) để tăng thưởng`);
+      if (s.dt182 === min182) cons.push(`chú trọng tư vấn thêm sữa 182 (${fmtShort(s.dt182)})`);
+      else if (s.dt182 < max182 * 0.85) cons.push(`đẩy thêm sữa 182 (${fmtShort(s.dt182)})`);
+      if (s.n1 === minN1 && s.n1 < maxN1 * 0.7) cons.push(`tăng tốc Nhóm X1 (${fmtShort(s.n1)}) để kéo tổng DT`);
+      if (s.n2 < maxN2 * 0.9 && !cons.length) cons.push(`nhích thêm Nhóm X3 (${fmtShort(s.n2)})`);
+    }
+
+    const proTxt = pros.length ? `Khen ${pros.join(', ')}` : `Giữ nhịp bán ổn định (${fmtShort(s.dt)})`;
+    const conTxt = cons.length ? `; cần cố gắng ${cons.join(' và ')}.` : '; tiếp tục phát huy phong độ hiện tại.';
+    lines.push(`• ${sn} — ${proTxt}${conTxt}`);
+  });
 
   lines.push(
     '',
-    `💪 Cả nhà mình cùng nỗ lực trong ${remDays} ngày còn lại — phục vụ khách chu đáo, chủ động tư vấn & bán kèm ở mọi bill, đẩy mạnh doanh thu & thi đua để tăng thu nhập và cán đích thật đẹp nhé! 🎉`
+    `💪 Mình cùng nỗ lực trong ${remDays} ngày còn lại — các bạn tập trung phục vụ khách chu đáo, chủ động tư vấn & bán kèm ở mọi bill, tập trung thi đua NAN & NUTREN tăng thu nhập nhé 🎉`
   );
 
   return lines.join('\n');
