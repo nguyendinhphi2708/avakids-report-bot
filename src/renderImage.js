@@ -213,6 +213,7 @@ function buildImage1Html(payload) {
   const suaDailyGoal = 20000000;
   const suaTarget = suaDailyGoal * dim;
   const suaHt = suaTarget ? (c182.dk || 0) / suaTarget : null;
+  const suaNeed = suaTarget > (c182.cur || 0) ? (suaTarget - (c182.cur || 0)) / remDays : 0;
 
   const progs = d.td?.progs || [];
   const nan = progs.find((x) => x.k === 'NAN');
@@ -224,8 +225,8 @@ function buildImage1Html(payload) {
       target: suaTarget,
       cur: c182.cur,
       dk: c182.dk,
-      perDay: suaDailyGoal,
-      note: `HT dự kiến ${fmtPct(suaHt)} · CK ${fmtPct(c182.ckPct, 1, true)}`,
+      perDay: suaNeed,
+      note: `Mục tiêu gốc ${fmtShort(suaDailyGoal)}/ngày · HT ${fmtPct(suaHt)}`,
       ht: suaHt,
     },
     ...[nan, nutren].filter(Boolean).map((pr) => {
@@ -373,20 +374,23 @@ function svgDailyChart(curArr = [], prevArr = []) {
   const n = curArr.length;
   if (!n) return '<div class="muted">Chưa có dữ liệu doanh thu theo ngày.</div>';
   const maxVal = Math.max(...curArr, ...prevArr.slice(0, n), 1);
-  const W = 840, H = 170, padL = 10, padB = 26, chartH = H - padB - 14;
+  const W = 840, H = 190, padL = 10, padT = 22, padB = 26, chartH = H - padB - padT;
   const colW = (W - padL * 2) / n;
 
   const bars = curArr.map((c, i) => {
     const p = prevArr[i] || 0;
     const hC = (c / maxVal) * chartH;
     const hP = (p / maxVal) * chartH;
-    const x = padL + i * colW + colW * 0.15;
-    const bw = Math.max(6, colW * 0.32);
+    const x = padL + i * colW + colW * 0.14;
+    const bw = Math.max(6, colW * 0.33);
     const diff = p ? (c - p) / p : null;
     const color = diff == null || diff >= 0 ? '#16a34a' : '#dc2626';
+    const topY = H - padB - hC;
+    const valLabel = (c / 1e6).toFixed(0);
     return `
       <rect x="${x.toFixed(1)}" y="${(H - padB - hP).toFixed(1)}" width="${bw.toFixed(1)}" height="${hP.toFixed(1)}" rx="3" fill="#cbd5e1"/>
-      <rect x="${(x + bw + 2).toFixed(1)}" y="${(H - padB - hC).toFixed(1)}" width="${bw.toFixed(1)}" height="${hC.toFixed(1)}" rx="3" fill="${color}"/>
+      <rect x="${(x + bw + 2).toFixed(1)}" y="${topY.toFixed(1)}" width="${bw.toFixed(1)}" height="${hC.toFixed(1)}" rx="3" fill="${color}"/>
+      <text x="${(x + bw + 2 + bw / 2).toFixed(1)}" y="${(topY - 5).toFixed(1)}" font-size="9.5" font-weight="700" fill="${color}" text-anchor="middle">${valLabel}tr</text>
       <text x="${(x + bw).toFixed(1)}" y="${H - 8}" font-size="10.5" fill="#64748b" text-anchor="middle">N${i + 1}</text>
     `;
   }).join('');
@@ -424,8 +428,22 @@ function buildImage2Html(payload) {
   const donutGroup3 = (d.group3 || []).map((g) => ({ name: g.name, val: g.cur, ckShare: g.shareCk }));
   const donutNhom = (d.nhom || []).map((n) => ({ name: n.name, val: n.cur, ckShare: n.shareCk }));
 
+  const shortNganh = (name = '') => name
+    .replace('Sữa - Thức uống bổ dưỡng các loại', 'Sữa & Thức uống')
+    .replace('Thực phẩm - Gia vị các loại', 'Thực phẩm - Gia vị')
+    .replace('Bánh kẹo - Trà - Cà phê - Bột Dinh Dưỡng các loại', 'Bánh kẹo - Trà - Bột DD')
+    .replace('Hóa phẩm các loại', 'Hóa phẩm')
+    .replace('Mỹ phẩm các loại', 'Mỹ phẩm');
+
+  const shortHtx = (name = '') => name
+    .replace('Xuất bán hàng tại siêu thị', 'Tại siêu thị (Off)')
+    .replace('Xuất bán hàng Online tại siêu thị', 'Online tại ST')
+    .replace('Xuất bán hàng online tiết kiệm', 'Online tiết kiệm')
+    .replace('Xuất bán hàng Online qua Grab Mart', 'Grab Mart')
+    .replace('Xuất bán hàng ', '');
+
   const nganhSorted = (d.nganh || []).slice().sort((a, b) => (b.cur || 0) - (a.cur || 0));
-  const top4Nganh = nganhSorted.slice(0, 4).map((x) => ({ name: x.name.slice(0, 22), val: x.cur, ckShare: x.shareCk }));
+  const top4Nganh = nganhSorted.slice(0, 4).map((x) => ({ name: shortNganh(x.name), val: x.cur, ckShare: x.shareCk }));
   const otherNganh = nganhSorted.slice(4);
   if (otherNganh.length) {
     top4Nganh.push({
@@ -437,7 +455,7 @@ function buildImage2Html(payload) {
 
   const htxRows = (d.htx?.rows || []).filter((x) => (x.cur || 0) > 0 || (x.ck || 0) > 0);
   const donutHtx = htxRows.slice(0, 4).map((x) => ({
-    name: x.name.replace('Xuất bán hàng ', '').slice(0, 24),
+    name: shortHtx(x.name),
     val: x.cur || 0,
     ckShare: x.shareCk,
   }));
@@ -499,25 +517,26 @@ function buildImage2Html(payload) {
 function buildImage3Html(payload) {
   const { d, shopName, periodStr, updated } = getMeta(payload);
   const nganhList = (d.nganh || []).slice().sort((a, b) => (b.cur || 0) - (a.cur || 0));
+  const soldNganh = nganhList.filter((n) => (n.cur || 0) > 0).length;
   const brands = (d.c182?.brands || []).slice().sort((a, b) => (b.cur || 0) - (a.cur || 0));
 
   return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><style>${BASE_CSS}</style></head><body>
 <div class="wrap" id="card">
   <div class="header">
     <div>
-      <h1>PHÂN TÍCH HÀNG HÓA (NGÀNH & HÃNG) · ${esc(shopName)}</h1>
+      <h1>PHÂN TÍCH HÀNG HÓA · ${esc(shopName)}</h1>
       <div class="sub">Kỳ dữ liệu: ${esc(periodStr)}</div>
     </div>
     <div class="badge">Cập nhật: ${esc(updated)}</div>
   </div>
 
   <div class="sec">
-    <div class="sec-title">1. Doanh thu theo ngành hàng <span class="sec-sub">22 ngành hàng</span></div>
+    <div class="sec-title">1. Doanh thu theo ngành hàng <span class="sec-sub">${soldNganh}/${nganhList.length} ngành có bán · ${nganhList.length - soldNganh} ngành chưa bán</span></div>
     <table>
       <thead><tr><th>Ngành hàng</th><th class="num">SL bán</th><th class="num">Doanh thu</th><th class="num">Cùng kỳ</th><th class="num">Tăng/Giảm CK</th></tr></thead>
       <tbody>
         ${nganhList.map((n) => `
-        <tr>
+        <tr style="${n.cur ? '' : 'background:#fef2f2'}">
           <td class="name" style="font-size:13px">${esc(n.name)}</td>
           <td class="num">${esc(fmtNum(n.sl))}</td>
           <td class="num big-val ${n.cur ? '' : 'down'}">${n.cur ? esc(fmtShort(n.cur)) : 'Chưa bán'}</td>
@@ -535,10 +554,10 @@ function buildImage3Html(payload) {
       <thead><tr><th>Hãng / Dòng sữa</th><th class="num">SL lon</th><th class="num">Doanh thu</th><th class="num">Cùng kỳ</th><th class="num">Tăng/Giảm CK</th></tr></thead>
       <tbody>
         ${brands.map((b) => `
-        <tr>
+        <tr style="${b.cur ? '' : 'background:#fef2f2'}">
           <td class="name" style="font-size:13px">${esc(b.name)}</td>
           <td class="num">${esc(fmtNum(b.qty))}</td>
-          <td class="num big-val">${esc(fmtShort(b.cur))}</td>
+          <td class="num big-val ${b.cur ? '' : 'down'}">${b.cur ? esc(fmtShort(b.cur)) : 'Chưa bán'}</td>
           <td class="num muted">${esc(fmtShort(b.ck))}</td>
           <td class="num ${pctClass(b.ckPct)}">${esc(fmtPct(b.ckPct, 1, true))}</td>
         </tr>`).join('')}
@@ -557,10 +576,12 @@ function buildImage4Html(payload) {
   const loSum = payload.lo?.sum || {};
   const loDictNg = payload.lo?.dict?.n || [];
 
-  // Chỉ giữ hết hạn (<= 0 ngày) và cận date <= 30 ngày (bỏ 31-60 và 61-90)
+  // Chỉ giữ hết hạn (<= 0 ngày) và cận date <= 30 ngày có tồn > 0 (bỏ 31-60, 61-90 và tồn 0)
   const urgentItems = (payload.lo?.items || [])
-    .filter((a) => a[5] <= 30)
+    .filter((a) => a[5] <= 30 && Number(a[6]) > 0)
     .sort((a, b) => a[5] - b[5]);
+  const expiredCount = urgentItems.filter((a) => a[5] <= 0).length;
+  const nearCount = urgentItems.length - expiredCount;
 
   const dateBadge = (days) => {
     if (days <= 0) return `<span class="pill pill-red">Hết hạn (${days}d)</span>`;
@@ -571,7 +592,7 @@ function buildImage4Html(payload) {
 <div class="wrap" id="card">
   <div class="header">
     <div>
-      <h1>TỒN KHO & CẬN DATE (≤ 30 NGÀY) · ${esc(shopName)}</h1>
+      <h1>TỒN KHO & CẬN DATE · ${esc(shopName)}</h1>
       <div class="sub">Kỳ dữ liệu: ${esc(periodStr)}</div>
     </div>
     <div class="badge">Cập nhật: ${esc(updated)}</div>
@@ -588,12 +609,12 @@ function buildImage4Html(payload) {
   </div>
 
   <div class="sec">
-    <div class="sec-title">2. Chi tiết sản phẩm Hết hạn & Cận date ≤ 30 ngày <span class="sec-sub">${urgentItems.length} lô (đã bỏ 31–90 ngày)</span></div>
+    <div class="sec-title">2. Sản phẩm Hết hạn & Cận date ≤ 30 ngày <span class="sec-sub">${expiredCount} lô hết hạn · ${nearCount} lô ≤ 30 ngày (đã lọc tồn &gt; 0)</span></div>
     <table>
       <thead><tr><th>SKU / Sản phẩm</th><th>Ngành</th><th>HSD</th><th class="num">SL</th><th class="num">Tình trạng</th></tr></thead>
       <tbody>
         ${urgentItems.length ? urgentItems.map((a) => `
-        <tr>
+        <tr style="${a[5] <= 0 ? 'background:#fef2f2' : ''}">
           <td><div class="name" style="font-size:12.5px">${esc(a[1])}</div><div class="muted">${esc(a[0])}</div></td>
           <td class="muted">${esc(loDictNg[a[2]] || '')}</td>
           <td class="muted">${esc(a[4])}</td>
