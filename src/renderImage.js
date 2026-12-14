@@ -56,6 +56,18 @@ function rankBadge(i) {
   return `<span class="rk ${cls}">${i + 1}</span>`;
 }
 
+const THEMES = {
+  1: { primary: '#0f4c81', primaryDark: '#0a355c', secondary: '#2563eb', top1Bg: '#eff6ff', label: 'Nhân sự & Thi đua' },
+  2: { primary: '#0f766e', primaryDark: '#115e59', secondary: '#059669', top1Bg: '#ecfdf5', label: 'Chi tiết Doanh thu' },
+  3: { primary: '#4338ca', primaryDark: '#312e81', secondary: '#7c3aed', top1Bg: '#eef2ff', label: 'Ngành hàng & Hãng' },
+  4: { primary: '#b45309', primaryDark: '#78350f', secondary: '#d97706', top1Bg: '#fffbeb', label: 'Tồn kho & Cận date' },
+};
+
+function themeVars(themeId) {
+  const t = THEMES[themeId] || THEMES[1];
+  return `--primary:${t.primary};--primary-dark:${t.primaryDark};--secondary:${t.secondary};--top1-bg:${t.top1Bg};`;
+}
+
 /* ========================= AVAKIDS PREMIUM BI DESIGN SYSTEM ========================= */
 const BASE_CSS = `
   :root {
@@ -219,7 +231,7 @@ const BASE_CSS = `
   tbody tr:nth-child(even) { background: #fbfdff; }
   tbody tr:last-child td { border-bottom: none; }
   tbody tr.top1 {
-    background: #f0f7ff;
+    background: var(--top1-bg, #f0f7ff);
     box-shadow: inset 3px 0 0 var(--primary);
   }
   tbody tr.row-alert { background: #fef2f2; }
@@ -386,7 +398,7 @@ function buildImage1Html(payload) {
     }),
   ];
 
-  return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><style>${BASE_CSS}</style></head><body>
+  return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><style>${BASE_CSS}</style></head><body style="${themeVars(1)}">
 <div class="wrap" id="card">
   ${renderHeader('DOANH THU THEO NHÂN VIÊN', shopName, periodStr, updated)}
 
@@ -635,7 +647,7 @@ function buildImage2Html(payload) {
 
   const ckPill = (v) => `<span class="trend-pill ${(v || 0) >= 0 ? 'trend-up' : 'trend-down'}">CK ${esc(fmtPct(v, 1, true))}</span>`;
 
-  return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><style>${BASE_CSS}</style></head><body>
+  return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><style>${BASE_CSS}</style></head><body style="${themeVars(2)}">
 <div class="wrap" id="card">
   ${renderHeader('CHI TIẾT DOANH THU', shopName, periodStr, updated)}
 
@@ -716,7 +728,7 @@ function buildImage3Html(payload) {
   const soldNganh = nganhList.filter((n) => (n.cur || 0) > 0).length;
   const brands = (d.c182?.brands || []).slice().sort((a, b) => (b.cur || 0) - (a.cur || 0));
 
-  return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><style>${BASE_CSS}</style></head><body>
+  return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><style>${BASE_CSS}</style></head><body style="${themeVars(3)}">
 <div class="wrap" id="card">
   ${renderHeader('PHÂN TÍCH HÀNG HÓA', shopName, periodStr, updated)}
 
@@ -783,7 +795,7 @@ function buildImage4Html(payload) {
     return `<span class="pill pill-orange">≤30d (${days}d)</span>`;
   };
 
-  return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><style>${BASE_CSS}</style></head><body>
+  return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><style>${BASE_CSS}</style></head><body style="${themeVars(4)}">
 <div class="wrap" id="card">
   ${renderHeader('TỒN KHO & CẬN DATE', shopName, periodStr, updated)}
 
