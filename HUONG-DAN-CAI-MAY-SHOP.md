@@ -31,8 +31,8 @@
    ```
    *(Khi trình duyệt mở ra, đăng nhập Gmail xem Dashboard 1 lần rồi đóng.)*
 
-## Bước 4: Cài tự khởi động cùng Windows
-1. Chuột phải vào file `khoi-dong-bot.bat` → chọn **Create shortcut** (Tạo lối tắt).
+## Bước 4: Cài tự khởi động ẩn hoàn toàn cùng Windows
+1. Chuột phải vào file `khoi-dong-bot-an.vbs` *(chạy ẩn hoàn toàn, không hiện cửa sổ đen)* → chọn **Create shortcut** (Tạo lối tắt).
 2. Bấm tổ hợp phím **`Win + R`**, gõ **`shell:startup`** rồi nhấn `Enter`.
 3. Kéo file Shortcut vừa tạo thả vào thư mục Startup đó.
 
